@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>体育館の出欠</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 体育館仲間の気軽な出欠表。LINEの中で開く小さなアプリ
+   IDEA: 体育館の掲示板に貼る出欠表。日付ごとに○△×を書き込む
+   PICTURE: 自分の回答カード（日付を大きく、○△×の大ボタン）＋全員の一覧表
+   COLOUR: 体育館の床の木目色(帯) / 白 / LINEの緑を送信ボタンに。○緑 △黄 ×灰
+   TYPE: M PLUS Rounded 1c（見出し・日付）+ Noto Sans JP（本文）  LAYOUT: 1列、スマホ優先 */
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#15130f);--card:light-dark(#fff,#211e19);--ink:light-dark(#1f1b16,#f1ece4);--sub:light-dark(#6f665b,#a99f92);--line:light-dark(#e6dfd4,#36312a);--wood:light-dark(#c98a4b,#8a5a2c);--wood2:light-dark(#b5763a,#6f4620);--go:#06c755;--o:light-dark(#0a9e4a,#3ad07c);--t:light-dark(#c98a00,#f0bd3a);--x:light-dark(#8b8378,#8f877c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+h1,h2,.d{font-family:"M PLUS Rounded 1c","Noto Sans JP",sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--wood);background-image:repeating-linear-gradient(90deg,transparent 0 46px,rgba(0,0,0,.06) 46px 48px),linear-gradient(180deg,var(--wood),var(--wood2));color:#fff;padding:20px 0 26px}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.nav button{background:rgba(255,255,255,.18);border:0;border-radius:999px;min-width:44px;height:40px;padding:0 14px;font-size:14px}
+.nav button[disabled]{opacity:.35;cursor:default}
+.top h1{font-size:34px;line-height:1.1;margin:0;font-weight:800;text-wrap:balance}
+.top p{margin:6px 0 0;font-size:15px;opacity:.92}
+.demo{display:none;margin-top:12px;background:rgba(0,0,0,.22);border-radius:10px;padding:8px 12px;font-size:13px}
+.demo.on{display:block}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="nav">
+      <button id="prev" aria-label="前の月">‹ 前月</button>
+      <span id="who" style="font-size:14px;opacity:.9"></span>
+      <button id="next" aria-label="次の月">次月 ›</button>
+    </div>
+    <h1 id="title">読み込み中…</h1>
+    <p id="lead">日程を回答してください</p>
+    <div class="demo" id="demo">サンプル表示です。名前と回答は仮のもので、保存はされません。</div>
+  </div>
+</header>
+
+<style>
+.sec{margin-top:20px}
+.sec h2{font-size:19px;margin:0 0 10px;font-weight:700}
+.row{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 14px 14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin-bottom:10px}
+.d{font-size:28px;font-weight:800;line-height:1}
+.d small{font-size:15px;font-weight:700;margin-left:2px;color:var(--sub)}
+.meta{font-size:14px;color:var(--sub);white-space:nowrap}
+.tally{grid-column:1/-1;font-size:13px;color:var(--sub);display:flex;gap:12px}
+.tally b{font-weight:700}
+.seg{display:flex;gap:6px;grid-row:1/3;grid-column:2}
+.seg button{width:52px;height:52px;border-radius:14px;border:2px solid var(--line);background:transparent;font-size:24px;font-weight:800;line-height:1;transition:transform .12s}
+.seg button:active{transform:scale(.94)}
+.seg button[aria-pressed=true][data-v=o]{background:var(--o);border-color:var(--o);color:#fff}
+.seg button[aria-pressed=true][data-v=t]{background:var(--t);border-color:var(--t);color:#fff}
+.seg button[aria-pressed=true][data-v=x]{background:var(--x);border-color:var(--x);color:#fff}
+.cm{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:12px;font:16px/1.5 inherit;min-height:64px;resize:vertical}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:24px;text-align:center;color:var(--sub)}
+@media(max-width:380px){.seg button{width:46px;height:46px;font-size:21px}.d{font-size:24px}}
+</style>
+<main class="wrap">
+  <section class="sec" aria-labelledby="h-mine">
+    <h2 id="h-mine">あなたの回答</h2>
+    <div id="mine"></div>
+    <label for="comment" style="display:block;font-size:14px;color:var(--sub);margin:4px 0 6px">ひとこと（任意）</label>
+    <textarea id="comment" class="cm" maxlength="100" placeholder="例：遅れて参加します"></textarea>
+  </section>
+
+<style>
+/* パターン2：全体像（日付ごとの人数）→ 日付を押すと詳細 */
+.sum{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.sumhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--sub)}
+.sumhead b{color:var(--ink);font-size:17px;margin:0 2px}
+.sumrow{display:grid;grid-template-columns:minmax(0,1fr) auto 18px;align-items:center;gap:10px;width:100%;min-height:62px;padding:10px 12px 10px 16px;background:none;border:0;border-bottom:1px solid var(--line);text-align:left}
+.sumrow:last-of-type{border-bottom:0}
+.sumrow:active{background:light-dark(#f3efe8,#2a261f)}
+.sd{font-family:"M PLUS Rounded 1c","Noto Sans JP",sans-serif;font-weight:800;font-size:19px;line-height:1.2}
+.sd small{font-size:13px;color:var(--sub);margin-left:2px}
+.sd em{display:block;font:400 12px "Noto Sans JP",sans-serif;color:var(--sub)}
+.sc{display:flex;gap:12px;font-size:15px;white-space:nowrap}
+.co{color:var(--o);font-weight:700}.ct{color:var(--t);font-weight:700}.cx{color:var(--x)}
+.chev{color:var(--sub);font-size:22px;line-height:1}
+.cmts{border-top:1px solid var(--line);padding:10px 16px;background:light-dark(#faf8f4,#1c1915)}
+.cmts p{margin:4px 0;font-size:14px;color:var(--sub)}
+.cm-item{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:14px}
+.cm-item b{display:block;font-size:12px;color:var(--sub);font-weight:500}
+.who{display:flex;align-items:center;gap:8px;min-width:0}
+.av{flex:none;width:28px;height:28px;border-radius:50%;object-fit:cover;background:var(--line);display:inline-grid;place-items:center;font-size:13px;font-weight:700;color:#fff}
+@media(max-width:380px){.sc{gap:8px;font-size:14px}}
+</style>
+  <section class="sec" aria-labelledby="h-all">
+    <h2 id="h-all">みんなの回答</h2>
+    <div class="sum" id="all"></div>
+  </section>
+</main>
+
+<style>
+.detail{min-height:100vh;padding-bottom:40px}
+.detail[hidden]{display:none}
+body.detail-on .top,body.detail-on main,body.detail-on .bar{display:none}
+.dhead{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:center;gap:8px;text-align:center;padding:16px 12px 18px;color:#fff;background:linear-gradient(180deg,var(--wood),var(--wood2))}
+.dhead button{height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.18);color:#fff;font-size:24px}
+.dhead button[disabled]{opacity:.3;cursor:default}
+.dhead h2{margin:0;font-family:"M PLUS Rounded 1c",sans-serif;font-size:24px;font-weight:800}
+.dhead p{margin:2px 0 0;font-size:13px;opacity:.9}
+.dtally{display:flex;justify-content:center;gap:22px;padding:12px;font-size:16px}
+.dlist{background:var(--card);border-block:1px solid var(--line);max-width:640px;margin:0 auto}
+.ditem{display:grid;grid-template-columns:40px minmax(0,1fr) 36px;gap:12px;align-items:center;min-height:60px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.ditem:last-child{border-bottom:0}
+.ditem .av{width:40px;height:40px;font-size:16px}
+.dn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk{font-size:22px;font-weight:800;text-align:center}.mk.o{color:var(--o)}.mk.t{color:var(--t)}.mk.x{color:var(--x);font-weight:400}
+.dnone{text-align:center;color:var(--sub);padding:24px;margin:0}
+.back{display:block;margin:18px auto 0;min-height:44px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:15px}
+</style>
+<section class="detail" id="detail" hidden aria-labelledby="dt-title">
+  <div class="dhead">
+    <button id="dprev" aria-label="前の日">‹</button>
+    <div><h2 id="dt-title"></h2><p id="dt-meta"></p></div>
+    <button id="dnext" aria-label="次の日">›</button>
+  </div>
+  <div class="dtally" id="dt-tally"></div>
+  <div class="dlist" id="dt-list"></div>
+  <button class="back" id="dback">‹ 一覧に戻る</button>
+</section>
+
+<style>
+.bar{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 16px calc(14px + env(safe-area-inset-bottom))}
+.send{display:block;width:100%;max-width:608px;margin:0 auto;height:54px;border:0;border-radius:14px;background:var(--go);color:#fff;font-size:17px;font-weight:700}
+.send[disabled]{opacity:.5;cursor:default}
+.toast{position:fixed;left:50%;bottom:92px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div class="bar"><button class="send" id="send" disabled>回答を送信</button></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+// ===== 設定 =====
+const APP_VERSION = '1';   // 画面を更新したら数字を上げる（開いた人の画面が自動で最新になる）
+const LIFF_ID = '2012969141-N4GNTiw4';
+const API_URL = 'https://script.google.com/macros/s/AKfycbwnziHqoujTKlbfFnE_GuJSgcHQ5g2MxiwWJcTMKSqsNa3kAyRxhov1LC_6Wg6RRdq69w/exec';
+// ?demo を付けて開くとサンプル表示（LINEにログインせずに見た目を確認できる）
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MARK = {o:'○', t:'△', x:'×'};
+let demo = !LIFF_ID || !API_URL || new URLSearchParams(location.search).has('demo');
+let idToken = '', myId = 'demo-me', myName = 'あなた', myPic = '';
+// LINE のアイコン（なければ名前の頭文字を色付きの丸で表示）
+const AVC = ['#c98a4b', '#0a9e4a', '#3b7dd8', '#c2569b', '#7a62c9', '#d1663b'];
+const avatar = (pic, name) => /^https:\/\//.test(pic || '')
+  ? `<img class="av" src="${esc(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+  : `<span class="av" style="background:${AVC[[...String(name || '?')].reduce((s, c) => s + c.codePointAt(0), 0) % AVC.length]}">${esc([...String(name || '?')][0])}</span>`;
+let data = null, draft = {}, dirty = false;
+
+function monthParam(){
+  const m = new URLSearchParams(location.search).get('m') || new URLSearchParams(location.hash.slice(1)).get('m');
+  if (m && /^\d{4}-\d{2}$/.test(m)) return m;
+  const d = new Date(); d.setMonth(d.getMonth() + 1);       // 既定は来月
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+let month = monthParam();
+const shift = (m, k) => { const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+
+// ---- サンプルデータ（デモ表示用） ----
+function sample(m){
+  const [y, mo] = m.split('-').map(Number), dates = [];
+  const d = new Date(y, mo - 1, 1); while (d.getDay() !== 6) d.setDate(d.getDate() + 1);
+  for (let i = 0; d.getMonth() === mo - 1; i++, d.setDate(d.getDate() + 7)) {
+    if (i === 0 && mo === 1 && d.getDate() < 7) continue;
+    dates.push({id: `${y}-${String(mo).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`, label: `${mo}/${d.getDate()}`, wd: '土', time: i % 2 ? '18:00〜21:00' : '13:00〜17:00', place: '体育館'});
+  }
+  const names = ['メンバーA','メンバーB','メンバーC','メンバーD','メンバーE','メンバーF'], pick = 'ootoxoootxoo';
+  const answers = names.map((n, i) => ({userId: 'u' + i, name: n, comment: i === 2 ? '1回目は遅れます' : '', answers: Object.fromEntries(dates.map((dt, j) => [dt.id, pick[(i * 3 + j) % pick.length]]).filter((_, j) => !(i === 5 && j > 1)))}));
+  return {month: m, title: `${mo}月 体育館`, deadline: '', dates, answers};
+}
+
+async function api(payload){
+  if (demo) return sample(payload.month);
+  // GAS へは常に POST（text/plain で送るとブラウザの事前確認が不要）。本人確認用に ID トークンを付ける
+  const r = await fetch(API_URL, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({...payload, idToken})});
+  const j = await r.json(); if (j.error) throw new Error(j.error); return j;
+}
+
+function render(){
+  const mo = Number(month.split('-')[1]);
+  $('title').textContent = data.title || `${mo}月の出欠`;
+  $('lead').textContent = data.deadline ? `日程を回答してください（締切 ${data.deadline}）` : '日程を回答してください';
+  $('who').textContent = myName ? `${myName} として回答` : '';
+  // 人数と「みんなの回答」は保存済みの回答だけで数える（送信するまで自分の選択は反映しない）
+  const counts = id => { const c = {o:0, t:0, x:0}; data.answers.forEach(a => { const v = a.answers[id]; if (c[v] !== undefined) c[v]++; }); return c; };
+  if (!data.dates.length) {
+    $('mine').innerHTML = '<div class="empty">この月の体育館の予定はまだありません</div>';
+    $('all').innerHTML = ''; $('send').disabled = true; return;
+  }
+  $('mine').innerHTML = data.dates.map(dt => { const c = counts(dt.id), v = draft[dt.id];
+    return `<div class="row"><div><div class="d">${esc(dt.label)}<small>(${esc(dt.wd)})</small></div><div class="meta">${esc(dt.time)}　${esc(dt.place)}</div></div>
+      <div class="seg" role="group" aria-label="${esc(dt.label)}の回答">${['o','t','x'].map(k => `<button data-id="${esc(dt.id)}" data-v="${k}" aria-pressed="${v === k}" aria-label="${{o:'参加',t:'未定',x:'不参加'}[k]}">${MARK[k]}</button>`).join('')}</div>
+      <div class="tally"><span>○ <b>${c.o}</b></span><span>△ <b>${c.t}</b></span><span>× <b>${c.x}</b></span></div></div>`; }).join('');
+  // 全体像：日付ごとの人数。日付を押すと詳細（回答した人のアイコン・名前・○△×）
+  const cms = data.answers.filter(p => p.comment);
+  $('all').innerHTML = `<div class="sumhead"><span>回答<b>${data.answers.length}</b>人</span><span>日付を押すと詳細</span></div>`
+    + data.dates.map((dt, i) => { const c = counts(dt.id);
+      return `<button class="sumrow" data-i="${i}" aria-label="${esc(dt.label)}の詳細"><span class="sd">${esc(dt.label)}<small>(${esc(dt.wd)})</small><em>${esc(dt.time)}</em></span><span class="sc"><span class="co">○ ${c.o}</span><span class="ct">△ ${c.t}</span><span class="cx">× ${c.x}</span></span><span class="chev" aria-hidden="true">›</span></button>`; }).join('')
+    + `<div class="cmts">${cms.length ? cms.map(p => `<div class="cm-item">${avatar(p.userId === myId ? (myPic || p.picture) : p.picture, p.name)}<div><b>${esc(p.userId === myId ? myName + '（自分）' : p.name)}</b>${esc(p.comment)}</div></div>`).join('') : '<p>ひとことはありません</p>'}</div>`;
+  renderDetail();
+  // 初回は「回答を送信」、回答済みの人は「回答を修正」。変更がなければ押せない
+  const saved = hasSaved();
+  $('send').disabled = !dirty;
+  $('send').textContent = saved ? (dirty ? '回答を修正' : '回答済み') : '回答を送信';
+}
+
+async function load(){
+  closeDetail();
+  $('prev').disabled = $('next').disabled = true;
+  $('title').textContent = '読み込み中…';
+  try {
+    data = await api({action: 'get', month});
+    const mine = data.answers.find(a => a.userId === myId);
+    draft = {...(mine?.answers || {})}; $('comment').value = mine?.comment || ''; dirty = false;
+    render();
+  } catch (e) { $('title').textContent = '読み込めませんでした'; $('lead').textContent = String(e.message || e); }
+  $('prev').disabled = $('next').disabled = false;
+}
+
+let detailIdx = null;
+function renderDetail(){
+  if (detailIdx === null || !data || !data.dates[detailIdx]) return;
+  const dt = data.dates[detailIdx], ord = {o: 0, t: 1, x: 2};
+  const ppl = data.answers.filter(p => ord[p.answers[dt.id]] !== undefined).sort((a, b) => ord[a.answers[dt.id]] - ord[b.answers[dt.id]]);
+  const c = {o: 0, t: 0, x: 0}; ppl.forEach(p => c[p.answers[dt.id]]++);
+  $('dt-title').textContent = `${dt.label}(${dt.wd})`;
+  $('dt-meta').textContent = `${dt.time}　${dt.place}`;
+  $('dt-tally').innerHTML = `<span class="co">○ ${c.o}</span><span class="ct">△ ${c.t}</span><span class="cx">× ${c.x}</span>`;
+  $('dt-list').innerHTML = ppl.length ? ppl.map(p => { const me = p.userId === myId, v = p.answers[dt.id];
+    return `<div class="ditem">${avatar(me ? (myPic || p.picture) : p.picture, p.name)}<span class="dn">${esc(me ? myName + '（自分）' : p.name)}</span><span class="mk ${v}" aria-label="${{o:'参加',t:'未定',x:'不参加'}[v]}">${MARK[v]}</span></div>`; }).join('')
+    : '<p class="dnone">まだ回答がありません</p>';
+  $('dprev').disabled = detailIdx === 0;
+  $('dnext').disabled = detailIdx === data.dates.length - 1;
+}
+function openDetail(i){ detailIdx = i; document.body.classList.add('detail-on'); $('detail').hidden = false; renderDetail(); window.scrollTo(0, 0); }
+function closeDetail(){ detailIdx = null; document.body.classList.remove('detail-on'); $('detail').hidden = true; }
+
+function hasSaved(){ return !!data && data.answers.some(a => a.userId === myId); }
+
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2200); }
+
+$('mine').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return;
+  const {id, v} = b.dataset; draft[id] = draft[id] === v ? undefined : v; if (!draft[id]) delete draft[id]; dirty = true; render(); });
+$('comment').addEventListener('input', () => { dirty = true; render(); });
+$('all').addEventListener('click', e => { const b = e.target.closest('.sumrow'); if (b) openDetail(Number(b.dataset.i)); });
+$('dprev').addEventListener('click', () => { if (detailIdx > 0) { detailIdx--; renderDetail(); } });
+$('dnext').addEventListener('click', () => { if (detailIdx < data.dates.length - 1) { detailIdx++; renderDetail(); } });
+$('dback').addEventListener('click', closeDetail);
+$('prev').addEventListener('click', () => { month = shift(month, -1); load(); });
+$('next').addEventListener('click', () => { month = shift(month, 1); load(); });
+$('send').addEventListener('click', async () => {
+  const wasSaved = hasSaved();
+  $('send').disabled = true; $('send').textContent = wasSaved ? '修正中…' : '送信中…';
+  try {
+    if (demo) { const me = data.answers.find(a => a.userId === myId); if (me) { me.answers = {...draft}; me.comment = $('comment').value; } else data.answers.unshift({userId: myId, name: myName, picture: myPic, answers: {...draft}, comment: $('comment').value}); }
+    else data = await api({action: 'answer', month, answers: draft, comment: $('comment').value});
+    dirty = false; render(); toast(demo ? 'サンプル表示のため保存はされません' : (wasSaved ? '回答を修正しました' : '回答を送信しました'));
+  } catch (e) { $('send').disabled = false; $('send').textContent = wasSaved ? '回答を修正' : '回答を送信'; toast((wasSaved ? '修正' : '送信') + 'できませんでした：' + (e.message || e)); }
+});
+
+// 古い画面がキャッシュに残っていたら、最新版を読み直す（LINE内のブラウザは古い画面を持ち続けることがある）
+async function ensureLatest(){
+  try {
+    const t = await (await fetch(location.pathname + '?check=' + Date.now(), {cache: 'no-store'})).text();
+    const latest = (t.match(/const APP_VERSION = '([^']+)'/) || [])[1];
+    const u = new URL(location.href);
+    if (latest && latest !== APP_VERSION && u.searchParams.get('_v') !== latest) {
+      u.searchParams.set('_v', latest); location.replace(u.toString()); return false;
+    }
+  } catch (e) { /* 確認できなければそのまま続ける */ }
+  return true;
+}
+
+async function start(){
+  if (!(await ensureLatest())) return;
+  if (!demo) {
+    try {
+      await new Promise((ok, ng) => { const s = document.createElement('script'); s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js'; s.onload = ok; s.onerror = ng; document.head.appendChild(s); });
+      await liff.init({liffId: LIFF_ID});
+      if (!liff.isLoggedIn()) { liff.login({redirectUri: location.href}); return; }
+      idToken = liff.getIDToken();
+      const prof = await liff.getProfile(); myId = prof.userId; myName = prof.displayName; myPic = prof.pictureUrl || '';
+      month = monthParam();   // LIFF の初期化後に URL の ?m= が復元されるので読み直す
+    } catch (e) { $('title').textContent = '起動できませんでした'; $('lead').textContent = 'LINEのグループのカードから開き直してください（' + (e.message || e) + '）'; return; }
+  }
+  $('demo').classList.toggle('on', demo);
+  load();
+}
+start();
+}
+</script>
+</body>
+</html>
